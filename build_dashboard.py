@@ -354,6 +354,32 @@ for t in teams:
 
 players_rows = players_agg  # already sorted by 36-hole total gross
 
+# ─── Stat card pre-computations ───────────────────────────────────────────────
+_r1_sorted = sorted([(t, int(t['R1'])) for t in teams if t['R1']], key=lambda x: x[1])
+_r2_sorted = sorted([(t, int(t['R2'])) for t in teams if t['R2']], key=lambda x: x[1])
+r1_leader_team = _r1_sorted[0][0] if _r1_sorted else None
+r2_leader_team = _r2_sorted[0][0] if _r2_sorted else None
+r1_leader_topar = f"{int(r1_leader_team['R1']) - par_total:+d}" if r1_leader_team else "—"
+r2_leader_topar = f"{int(r2_leader_team['R2']) - par_total:+d}" if r2_leader_team else "—"
+
+r1_valid = [p for p in r1_players_rnd if p['gross']]
+r2_valid = [p for p in r2_players_rnd if p['gross']]
+r1_min_gross = min(p['gross'] for p in r1_valid) if r1_valid else None
+r2_min_gross = min(p['gross'] for p in r2_valid) if r2_valid else None
+r1_best_name = next(p['name'] for p in r1_valid if p['gross'] == r1_min_gross) if r1_min_gross else "—"
+r2_best_name = next(p['name'] for p in r2_valid if p['gross'] == r2_min_gross) if r2_min_gross else "—"
+
+r1_a_rnd = [p for p in r1_valid if p['role'] == 'A']
+r1_b_rnd = [p for p in r1_valid if p['role'] == 'B']
+r2_a_rnd = [p for p in r2_valid if p['role'] == 'A']
+r2_b_rnd = [p for p in r2_valid if p['role'] == 'B']
+r1_avg = statistics.mean(p['gross'] for p in r1_valid) if r1_valid else 0
+r2_avg = statistics.mean(p['gross'] for p in r2_valid) if r2_valid else 0
+r1_a_avg = statistics.mean(p['gross'] for p in r1_a_rnd) if r1_a_rnd else 0
+r1_b_avg = statistics.mean(p['gross'] for p in r1_b_rnd) if r1_b_rnd else 0
+r2_a_avg = statistics.mean(p['gross'] for p in r2_a_rnd) if r2_a_rnd else 0
+r2_b_avg = statistics.mean(p['gross'] for p in r2_b_rnd) if r2_b_rnd else 0
+
 HTML = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -431,7 +457,7 @@ HTML = f"""<!DOCTYPE html>
 <div class="hero">
   <div class="container-fluid">
     <h1><i class="bi bi-flag-fill me-2" style="color:var(--gold)"></i>RBCC 15 &amp; Under – Feb 2026</h1>
-    <div class="subtitle">Two-Man Best Ball Net · Rocky Bayou Country Club (GOLD – Men) · Par {par_total}</div>
+    <div class="subtitle">Two-Man Best Ball Net · Rocky Bayou Country Club · Par {par_total}</div>
     <div class="subtitle mt-1">Round 1: Saturday Feb 28 · Round 2: Sunday Mar 1 · Tournament Complete</div>
   </div>
 </div>
@@ -439,33 +465,65 @@ HTML = f"""<!DOCTYPE html>
 <div class="container-fluid px-4">
 
 <!-- ── STAT CARDS ── -->
-<div class="row g-3 mb-3">
+<div class="row g-3 mb-1">
+  <div class="col-12"><span class="badge bg-secondary" style="font-size:.8rem;letter-spacing:.06em;">ROUND 1 &nbsp;·&nbsp; SAT FEB 28</span></div>
   <div class="col-6 col-md-3">
     <div class="stat-card">
-      <div class="label">Teams</div>
-      <div class="value">{len(teams)}</div>
-      <div class="sub">competing</div>
+      <div class="label">R1 Team Leader</div>
+      <div class="value score-red">{r1_leader_topar}</div>
+      <div class="sub">{r1_leader_team['R1'] if r1_leader_team else '—'} net · {r1_leader_team['team_name'][:25] if r1_leader_team else '—'}</div>
     </div>
   </div>
   <div class="col-6 col-md-3">
     <div class="stat-card">
-      <div class="label">R1 Leader</div>
-      <div class="value score-red">{teams[0]['to_par']}</div>
-      <div class="sub">{teams[0]['R1']} net · {teams[0]['pos']}: {teams[0]['team_name'][:25]}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="stat-card">
-      <div class="label">Lowest Gross (R1)</div>
-      <div class="value">{min(p['gross'] for p in players)}</div>
-      <div class="sub">{next(p['name'] for p in players if p['gross'] == min(p2['gross'] for p2 in players))}</div>
+      <div class="label">Lowest Individual Gross</div>
+      <div class="value">{r1_min_gross or '—'}</div>
+      <div class="sub">{r1_best_name}</div>
     </div>
   </div>
   <div class="col-6 col-md-3">
     <div class="stat-card">
       <div class="label">Field Avg Gross</div>
-      <div class="value">{statistics.mean(p['gross'] for p in players):.1f}</div>
-      <div class="sub">A: {statistics.mean(p['gross'] for p in a_players):.1f} · B: {statistics.mean(p['gross'] for p in b_players):.1f}</div>
+      <div class="value">{r1_avg:.1f}</div>
+      <div class="sub">A: {r1_a_avg:.1f} · B: {r1_b_avg:.1f}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="label">Teams</div>
+      <div class="value">{len(teams)}</div>
+      <div class="sub">{len(teams)*2} players competing</div>
+    </div>
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-12"><span class="badge bg-secondary" style="font-size:.8rem;letter-spacing:.06em;">ROUND 2 &nbsp;·&nbsp; SUN MAR 1</span></div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="label">R2 Team Leader</div>
+      <div class="value score-red">{r2_leader_topar}</div>
+      <div class="sub">{r2_leader_team['R2'] if r2_leader_team else '—'} net · {r2_leader_team['team_name'][:25] if r2_leader_team else '—'}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="label">Lowest Individual Gross</div>
+      <div class="value">{r2_min_gross or '—'}</div>
+      <div class="sub">{r2_best_name}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="label">Field Avg Gross</div>
+      <div class="value">{r2_avg:.1f}</div>
+      <div class="sub">A: {r2_a_avg:.1f} · B: {r2_b_avg:.1f}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card" style="border-left-color:var(--gold)">
+      <div class="label">Tournament Champion</div>
+      <div class="value score-red">{teams[0]['to_par']}</div>
+      <div class="sub">{teams[0]['total_net']} net · {teams[0]['team_name'][:25]}</div>
     </div>
   </div>
 </div>
